@@ -11,7 +11,6 @@
 <meta property="og:site_name" content="Freehand">
 <meta property="og:title" content="From Crutch to Cage: The Bitter Lesson of Agent Harnesses">
 <meta property="og:description" content="A shell, its own memory, and a meter. Better, cheaper, and faster on frontier models: the Bitter Lesson comes to agent harnesses.">
-<!-- Placeholder deployment URL: replace all example.com URLs with the public site URL before publishing. -->
 <meta property="og:url" content="https://microsoft.github.io/FreeHand/">
 <meta property="og:image" content="https://microsoft.github.io/FreeHand/social-preview.png">
 <meta property="og:image:type" content="image/png">
@@ -245,7 +244,7 @@ details.all .note{text-align:center;margin-inline:auto}
 <main>
 <div class="pin" id="pin"><div class="pin-in">
   <h2><span>The idea, drawn</span></h2>
-  <svg id="comic" viewBox="0 84 800 306" role="img" aria-label="A small model stands alone, arms down, sweating; a crutch props it up and it smiles. The model then grows, and the crutch turns into one bar among many, closed with a lid: a low red cage labelled behavioral rules, specialized tools and fixed compaction. The model grips the bars, pressed under the lid, below a dashed outline of what it could do. The cage then bursts apart and the model springs up to fill that outline, one hand raised, with one arrow to bash, a loop that edits its own context, and the words better and cheaper.">
+  <svg id="comic" viewBox="0 84 800 306" role="img" aria-label="A small model stands alone, arms down, sweating; a crutch labelled agent harness props it up and it smiles. The model then grows, and the crutch turns into one bar among many, closed with a lid: a low red cage labelled the harness, with behavioral rules, specialized tools and fixed compaction. The model grips the bars, pressed under the lid, below a dashed outline of what it could do. The cage then bursts apart and the model springs up to fill that outline, one hand raised, with one arrow to bash, a loop that edits its own context, a meter, and the words better, cheaper and faster.">
     <defs><filter id="rough2" filterUnits="userSpaceOnUse" x="-200" y="-160" width="1200" height="640"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2"/></filter></defs>
     <g class="rg">
       <path class="pen2" d="M-80 361H880"/>
@@ -268,7 +267,9 @@ details.all .note{text-align:center;margin-inline:auto}
           <path class="pen2 dr" pathLength="1" d="M-14 -64Q0 -72 14 -64"/>
         </g>
       </g>
+      <path class="pen2 dr" id="chptr" pathLength="1" d="M490 298Q480 299 473 305"/>
       <g id="cbars"><path class="pen2 bar" pathLength="1" d="M285 361V228"/><path class="pen2 bar" pathLength="1" d="M331 361V228"/><path class="pen2 bar" pathLength="1" d="M377 361V228"/><path class="pen2 bar" pathLength="1" d="M423 361V228"/><path class="pen2 bar" pathLength="1" d="M469 361V228"/><path class="pen2 bar" pathLength="1" d="M515 361V228"/><path class="pen2 bar" pathLength="1" d="M531 228H269"/></g>
+      <path class="pen2 cg dr" id="ccgptr" pathLength="1" d="M256 213Q266 215 274 224"/>
       <path class="pen2" id="carml"/><path class="pen2" id="carmr"/>
       <circle class="hand" id="chandl"/><circle class="hand" id="chandr"/>
       <path class="pen2 red" id="cspark" d="M261 236L233 225M308 174L289 150M366 146L360 117M434 146L440 117M492 174L511 150M539 236L567 225"/>
@@ -287,6 +288,8 @@ details.all .note{text-align:center;margin-inline:auto}
       <path class="pen2 red dr wd cbl" pathLength="1" d="M580 192Q676 201 774 189"/>
       <path class="pen2 red dr nw cbl" pathLength="1" d="M246 92Q400 100 554 90"/>
     </g>
+    <g id="chlbl" style="opacity:0"><text class="lbl" x="522" y="284" text-anchor="middle" font-weight="700">agent</text><text class="lbl" x="522" y="306" text-anchor="middle" font-weight="700">harness</text></g>
+    <text class="lbl cage" id="ccglbl" x="250" y="217" text-anchor="end" font-size="26" font-weight="700" style="opacity:0">the harness</text>
     <g id="clabels">
       <text class="lbl cage" x="250" y="262" text-anchor="end">behavioral rules</text>
       <text class="lbl cage" x="549" y="303">specialized tools</text>
@@ -465,10 +468,10 @@ details.all .note{text-align:center;margin-inline:auto}
   (function(){
     var pin=document.getElementById("pin"),$=function(id){return document.getElementById(id)},FORCE=null;
     var svg=$("comic"),cap=$("ccap"),csub=$("csub"),capw=$("ccapw"),steps=$("csteps").children,last=-1,swapT=0;
-    var CAP=[["an early model","On its own, an early model could only get so far."],
-             ["then: a crutch","Scaffolding propped it up: rules for how to work, tools to call, a policy for what to remember."],
-             ["the model grows, and so does the scaffolding","Frontier models have grown far stronger in planning, coding, and long-horizon reasoning. The scaffolding kept growing around them."],
-             ["now: a cage","The model has outgrown it. Behavioral rules, specialized toolsets, and fixed compaction now hold it below what it could do."],
+    var CAP=[["an early model, on its own","Without an agent harness around it, an early model could only get so far."],
+             ["then: the harness was a crutch","An agent harness propped it up—preset rules for how to work, tools to call, and a policy for what to remember."],
+             ["models grew, and harnesses grew around them","Frontier models got far stronger at planning, coding, and long-horizon reasoning—yet mainstream harnesses kept piling on more presets."],
+             ["now: the harness is a cage","Frontier models have outgrown the harness. Behavioral rules, specialized toolsets, and fixed compaction now hold them below what they could do."],
              ["Freehand: take it away","A ~200-word descriptive prompt, a single bash interface, context the model manages itself, and a meter it reads after every turn. Higher scores at lower cost, in less time."]];
     // The drawing is a function of scroll progress p alone. Five poses of the model, one per caption; the four
     // transitions between them never overlap, so every pose value is the first one plus each step's share.
@@ -527,6 +530,8 @@ details.all .note{text-align:center;margin-inline:auto}
       // Its two rails close onto the shaft, so the crutch narrows into a single upright line.
       $("ccrtop").setAttribute("transform","scale("+(1-ease(seg(p,.29,.355))).toFixed(3)+" 1)");op($("ccrtop"),1-seg(p,.335,.365));
       op($("ccrutch"),1-seg(p,.36,.38));
+      var hl=seg(p,.17,.22)*(1-seg(p,.28,.33));
+      op($("chlbl"),hl);draw($("chptr"),ease(seg(p,.18,.23)));$("chptr").style.opacity=hl>0?Math.min(1,hl*1.5):0;
       var grip=[ctx+44*Math.sin(cr),GY-44*Math.cos(cr)];
 
       // Cage: bars rise outward from the crutch, the lid closes it, it turns red, and at the end it is thrown off.
@@ -559,6 +564,8 @@ details.all .note{text-align:center;margin-inline:auto}
       });
 
       // Labels on the cage, and the dashed outline of the size the model could be.
+      var cgh=seg(p,.555,.6)*(1-seg(p,.75,.785));
+      op($("ccglbl"),cgh);draw($("ccgptr"),ease(seg(p,.565,.605)));$("ccgptr").style.opacity=cgh>0?Math.min(1,cgh*1.5):0;
       for(i=0;i<3;i++){var a0=.575+i*.025,o=seg(p,a0,a0+.045)*(1-seg(p,.75,.785));
         op(labels[i],o);draw(ptrs[i],ease(seg(p,a0+.01,a0+.05)));ptrs[i].style.opacity=o>0?Math.min(1,o*1.5):0}
       var gh=seg(p,.61,.67);
@@ -582,7 +589,7 @@ details.all .note{text-align:center;margin-inline:auto}
       for(i=0;i<steps.length;i++)steps[i].className=i===k?"now":i<k?"on":"";
       if(k!==last){
         var first=last<0;last=k;
-        var set=function(){swapT=0;var c=last;if(c===3)cap.innerHTML='now: <span class="r">a cage</span>';else cap.textContent=CAP[c][0];
+        var set=function(){swapT=0;var c=last;if(c===3)cap.innerHTML='now: the harness is <span class="r">a cage</span>';else cap.textContent=CAP[c][0];
           csub.textContent=CAP[c][1];cap.className="cap"+(c===4?" f":"");capw.classList.remove("swap")};
         // The old caption fades out before the text changes; a fast scroll through several keeps only the last.
         if(first||still)set();else if(!swapT){capw.classList.add("swap");swapT=setTimeout(set,160)}
