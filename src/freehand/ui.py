@@ -42,6 +42,7 @@ from freehand import __version__, brand, cli, export, hooks, inputs, meter, sess
 from freehand.runtime import auth, providers
 from freehand.runtime.agent import Agent, Cancelled, SessionBusy, image_mime, image_part, plan_signs
 from freehand.snapshots import SnapshotError, Snapshots
+from freehand.terminal_theme import TerminalTheme
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # the commands as /help groups them; the `/` menu lists them in this order
@@ -605,6 +606,10 @@ class Renderer:
         return text.split("\n", 1)[1] if text.startswith("$ ") and "\n" in text else text
 
     def set_theme(self, name: str) -> None:
+        if getattr(self, "theme", None) == name:
+            return
+        if hasattr(self, "theme"):
+            self.c.pop_theme()
         self.theme = name
         self.p = style.PALETTES[name]
         self.syntax = style.syntax_theme(self.p)
@@ -1204,6 +1209,7 @@ class Interactive:
         self.renderer = Renderer(self.c, thinking=str(settings.get("show_thinking", "titles")), draw_spinner=False,
                                  live=True, workdir=cwd, theme=settings.get("theme"))
         self.theme_setting = str(settings.get("theme") or "auto")
+        self.terminal_theme: TerminalTheme | None = None
         tui.mouse_capture[0] = settings.get("mouse", True) is not False
         self.renderer.live_blocks = self.logc is not None
         self.renderer.logc = self.logc
@@ -1312,6 +1318,25 @@ class Interactive:
     @property
     def style(self) -> Any:
         return style.pt_style(self.renderer.p)
+
+    def apply_theme(self, name: str) -> None:
+        if name == self.renderer.theme:
+            return
+        with self.logc.lock if self.logc else contextlib.nullcontext():
+            self.renderer.set_theme(name)
+            if self.logc:
+                self.logc.redraw_from(0, preserve_view=True)
+        if self.prompt:
+            self.prompt.app.style = self.style
+        for question in list(tui._questions):
+            if question.input is self.pt_input:
+                question.style = self.style
+        self.refresh()
+
+    def terminal_appearance(self, name: str) -> None:
+        if self.theme_setting not in style.PALETTES:
+            style._asked[:] = [name]
+            self.apply_theme(name)
 
     # ---- what the input area shows ---------------------------------------------------------------------------------- #
     def activity(self) -> tui.Fragments:
@@ -1490,8 +1515,8 @@ class Interactive:
         if tui.get_cwidth(where) > room:
             where = "…" + tui.cells(where, tui.get_cwidth(where) - room + 1, tui.get_cwidth(where))
         lines = [about, Text(where, style="dim")]
-        for row in brand.banner(self.renderer.p, __version__, lines, drawn=drawn):
-            c.print(row, overflow="ellipsis", no_wrap=True)
+        c.print(Deferred(lambda: Group(*brand.banner(self.renderer.p, __version__, lines, drawn=drawn))),
+                overflow="ellipsis", no_wrap=True)
 
     def replay(self, resumed: bool = True, every: bool = False) -> None:
         """The conversation so far, drawn as it looked live: each turn closed by its receipt ("Worked for …", as
@@ -1549,9 +1574,17 @@ class Interactive:
         self.refresh_models_later()
         warm_models(self.agent.cfg)                  # /model and Alt-P then open at once
         self.prompt = self.make_prompt()
+        self.pt_input, self.pt_output = self.prompt.app.input, self.prompt.app.output
+        self.terminal_theme = TerminalTheme(self.pt_input, self.pt_output, self.terminal_appearance)
         threading.Thread(target=self.follow_output, name="freehand-follow", daemon=True).start()
         try:
-            return self.loop(patch_stdout)
+            # Replies can arrive between prompts too; cooked mode would echo them into the conversation.
+            with self.pt_input.raw_mode():
+                try:
+                    self.terminal_theme.set_auto(self.theme_setting not in style.PALETTES)
+                    return self.loop(patch_stdout)
+                finally:
+                    self.terminal_theme.close()
         finally:
             if self.log is not None:
                 # prompt_toolkit turns line wrapping off while it draws and back on only in a "done" frame, which
@@ -2284,7 +2317,7 @@ class Interactive:
             self.say(f"Reasoning summaries: {arg} (the full text is always kept in the transcript)")
         elif cmd == "/theme":
             names = list(style.THEMES)
-            about = {"auto": f"the terminal's background, asked at every start (now {style.detect('auto')})"}
+            about = {"auto": "follow terminal appearance; /theme auto refreshes the background"}
             current = self.theme_setting if self.theme_setting in names else "auto"
             if not arg:
                 pick = self.select("Theme", [(n, " · ".join(t for t in ("current" if n == current else "",
@@ -2293,14 +2326,17 @@ class Interactive:
                 arg = names[pick] if pick is not None else ""
             if arg in names:
                 self.theme_setting = arg
-                self.renderer.set_theme(style.detect(arg))
+                if arg in style.PALETTES:
+                    self.apply_theme(arg)
                 session.save_setting("theme", arg)
-                if self.prompt:
-                    self.prompt.app.style = self.style
+                if self.terminal_theme:
+                    self.terminal_theme.set_auto(arg == "auto")
+                    if arg == "auto":
+                        self.terminal_theme.refresh()
             elif arg:
                 self.say(f"/theme takes one of: {', '.join(names)}", "err")
             shown = self.theme_setting if self.theme_setting in names else "auto"
-            self.say(f"Theme: {shown}" + (f" ({self.renderer.theme})" if shown == "auto" else ""))
+            self.say(f"Theme: {shown}")
         elif cmd == "/vim":
             on = (arg == "on") if arg in ("on", "off") else not (self.prompt is not None and self.prompt.vim)
             if self.prompt is not None:

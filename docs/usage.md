@@ -89,7 +89,7 @@ sharing.
 | Command | What it does |
 |---|---|
 | `/model`, `/effort`, `/thinking`, `/theme`, `/resume` | arrow-key pickers; `/model` also takes a name it does not list |
-| `/theme auto` | follow the terminal's background, asked at every start |
+| `/theme auto` | follow terminal appearance where supported; run again to recheck the background |
 | `/resume` keys | Ctrl-A every folder's sessions, Ctrl-R rename, Ctrl-D delete (to `~/.freehand/trash`) |
 | `/init`, `/review` | ask the model to write an AGENTS.md for this repository, or to review the uncommitted changes |
 | `/context` | open the model's editable transcript in `$EDITOR` |
@@ -107,6 +107,10 @@ sharing.
 | `/login` | continue with ChatGPT or paste an API key (typed unseen) |
 | `/logout` | remove the ChatGPT sign-in or a saved key; asks which when there are several |
 | `/help`, `/quit` (or `/exit`) | commands by group and the keys; leave |
+
+With `auto`, supported terminals notify Freehand when their appearance changes. Other terminals are detected at
+startup; run `/theme auto` again to request a fresh background reading. Explicit `light` and `dark` selections stay
+fixed. If the terminal does not answer a fresh query, the current palette stays in use.
 
 A word after `/` that is no command is not sent to the model: Freehand says so and offers the closest one.
 
