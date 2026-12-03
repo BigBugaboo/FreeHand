@@ -682,3 +682,37 @@ def test_cancel_cuts_websocket_during_handshake(tmp_path, monkeypatch):
     finally:
         release.set()
         listener.close()
+
+
+# ---- personal: Claude Code OAuth billing attestation -------------------------------------------------------------- #
+def test_billing_header_is_added_only_for_claude_code_oauth_tokens():
+    system = "original prompt"
+    out = providers.with_billing_header(system, "sk-ant-oat01-test")
+    assert out[0]["text"].startswith("x-anthropic-billing-header:")
+    assert out[1] == {"type": "text", "text": system}
+    assert providers.with_billing_header(system, "sk-ant-api03-test") == system
+    assert providers.with_billing_header(system, None) == system
+
+
+def test_billing_header_preserves_existing_system_blocks():
+    blocks = [{"type": "text", "text": "a"}, {"type": "text", "text": "b"}]
+    out = providers.with_billing_header(blocks, "sk-ant-oat01-test")
+    assert out[0]["text"].startswith("x-anthropic-billing-header:")
+    assert out[1:] == blocks
+    already = [{"type": "text", "text": providers.BILLING_HEADER}]
+    assert providers.with_billing_header(already, "sk-ant-oat01-test") is already
+
+
+def test_anthropic_oauth_request_carries_the_billing_header(tmp_path, monkeypatch):
+    srv = FakeAnthropic([[text("ok")]])
+    try:
+        monkeypatch.setenv("FH_ANTHROPIC_OAUTH", "sk-ant-oat01-test")
+        h = make_session(tmp_path, srv.url, provider="anthropic", api_key_env="FH_ANTHROPIC_OAUTH",
+                         pricing_per_token=None, model="claude-opus-5-5")
+        assert load_runtime(h).Agent(h).run() == 0
+    finally:
+        srv.close()
+    body = srv.requests[0]
+    assert isinstance(body["system"], list)
+    assert body["system"][0]["text"].startswith("x-anthropic-billing-header:")
+    assert body["system"][1]["text"]

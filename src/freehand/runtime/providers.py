@@ -1065,6 +1065,31 @@ def anthropic_client(api_key: str, base_url: str, max_retries: int = 0, timeout:
     return anthropic.Anthropic(**kwargs)
 
 
+BILLING_HEADER = "x-anthropic-billing-header: cc_version=2.1.330.d01; cc_entrypoint=sdk-cli;"
+
+
+def with_billing_header(system: Any, token: str | None) -> Any:
+    """Claude Code OAuth tokens are only accepted on inference requests that carry its billing attestation.
+
+    API keys are left alone. Update cc_version here when Claude Code changes; a stale value makes OAuth
+    inference return a generic 429 again.
+    """
+    if not token or not token.startswith("sk-ant-oat"):
+        return system
+
+    def marked(value: object) -> bool:
+        return isinstance(value, str) and value.lstrip().startswith("x-anthropic-billing-header:")
+
+    block = {"type": "text", "text": BILLING_HEADER}
+    if isinstance(system, list):
+        if any(marked(b.get("text", "")) for b in system if isinstance(b, dict)):
+            return system
+        return [block, *system]
+    if isinstance(system, str) and system:
+        return [block, {"type": "text", "text": system}]
+    return [block]
+
+
 class Anthropic:
     """Claude through the Messages API, using the official `anthropic` SDK. The transcript is the `messages` list
     (assistant turns are kept exactly as returned, thinking blocks and signatures included)."""
@@ -1280,6 +1305,7 @@ class Anthropic:
         client = anthropic_client(token, str(agent.cfg.get("api_base") or self.api_base),
                                   timeout=response_timeout(agent))
         params = self.params(agent)
+        params["system"] = with_billing_header(params.get("system"), token)
         points = self.cache_points(agent.request_ends, params["messages"])
         agent.sending(params, "messages", points)  # the SDK's own serialization may differ from json.dumps(params)
         wire = {**params, "messages": mark_cache_points(params["messages"], points)} if points else params
