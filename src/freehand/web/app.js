@@ -3607,8 +3607,11 @@ const TEXTISH = new RegExp("\\.(txt|md|markdown|rst|log|csv|tsv|json|jsonl|ya?ml
   + "scss|less|js|mjs|cjs|jsx|ts|tsx|py|rb|go|rs|java|kt|kts|swift|c|h|cc|cpp|hpp|cs|m|mm|php|pl|lua|r|sql|sh|bash|"
   + "zsh|fish|ps1|bat|vue|svelte|tex|bib|diff|patch|proto|graphql|gradle|make|mk|cmake|dockerfile|gitignore|lock)$",
                          "i");
+// Match text media types, not substrings: Office ZIP containers also have "openxmlformats" in their MIME type.
+const TEXT_MIME =
+  /^application\/(?:(?:[\w.-]+\+)?(?:json|xml)|(?:x-)?(?:yaml|toml|javascript|typescript|sh|sql))(?:;|$)/i;
 const isText = (file) => /^text\//.test(file.type)
-  || /json|xml|yaml|toml|javascript|typescript|x-sh|sql/.test(file.type) || TEXTISH.test(file.name)
+  || TEXT_MIME.test(file.type) || TEXTISH.test(file.name)
   || /^(Makefile|Dockerfile|LICENSE|README|Gemfile|Procfile)$/i.test(file.name);
 const pathOf = (file) => (desktop && desktop.pathFor ? desktop.pathFor(file) : "");
 
@@ -3652,6 +3655,7 @@ function attach(files, asPaths = false) {
         }
         continue;
       }
+      attachmentReads.push({ key, name: file.name, error: "Requires a local file path" });
       toast(`${file.name}: only images and text files go with a message here. Put it in the project and mention `
         + "it with @, or attach it as a local file in the desktop app");
       continue;
@@ -3838,6 +3842,10 @@ function syncWaiting(state) {
 async function send(mode = "steer") {
   if (view.sending) return;                           // prevent duplicate turns on rapid double-Enter
   if (pendingAttachments().length) { toast("Wait for the attached files to finish reading"); return; }
+  if (attachmentReads.some((r) => r.key === draftKey() && r.error)) {
+    notice("Some attachments could not be added. Remove or reattach the failed files before sending.");
+    return;
+  }
   const text = input.value.trim();
   if (!text && !view.images.length && !view.files.length) return;
   if (text) rememberSent(text);

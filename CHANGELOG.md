@@ -12,6 +12,9 @@ All notable changes to Freehand are recorded here. The format follows
 - PyPI package `freehand-ai` installation instructions and badge in the READMEs.
 
 ### Fixed
+- Office attachments (`.docx`, `.xlsx`, `.pptx`) are no longer mistaken for text files; the desktop app sends their
+  local file references. Failed or unsupported attachments stay visible and must be removed or reattached before
+  sending.
 - Terminal `/theme auto` follows appearance notifications where supported, and running it again rechecks the background.
   Theme changes repaint the conversation without losing the input draft or scroll position.
 - Web settings now apply notification preference updates as soon as saving completes, even if Settings is closed before

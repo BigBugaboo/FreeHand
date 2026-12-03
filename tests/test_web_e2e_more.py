@@ -422,9 +422,13 @@ def test_text_files_go_with_a_message_and_other_files_are_refused_or_given_as_pa
         doc = page.call("DOM.getDocument")["root"]["nodeId"]
         node = page.call("DOM.querySelector", {"nodeId": doc, "selector": "#file"})["nodeId"]
         page.call("DOM.setFileInputFiles", {"nodeId": node, "files": [str(notes), str(pdf)]})
-        page.wait_for("document.querySelectorAll('#thumbs .file').length === 1")
+        page.wait_for("document.querySelectorAll('#thumbs .file').length === 2")
         page.wait_for("$('toasts').textContent.includes('only images and text files')")
         send(page, "look at this")
+        page.wait_for("$('notice').textContent.includes('Remove or reattach')")
+        assert not srv.requests
+        assert page.eval("input.value") == "look at this"
+        page.eval("$('thumbs').querySelector('.bad button').click(); send()")
         page.wait_for("document.body.innerText.includes('read it')")
     finally:
         stop(httpd, srv)
