@@ -416,7 +416,8 @@ def ask_trust(cwd: Path) -> bool | None:
 
 
 def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = False, *, cont: bool = False,
-              resume: str | None = None) -> int:
+              resume: str | None = None, parent: str | None = None, session_id: str | None = None,
+              depth: int = 0) -> int:
     """Headless: one task, activity on stderr, the model's final reply on stdout. With *cont* or *resume* the
     task is the next message of an earlier session; `-` reads the task from standard input."""
     from rich.console import Console
@@ -453,7 +454,8 @@ def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = F
         if not trusted and (session.project_files(cwd) or session.skills(cwd) != session.skills(cwd, project=False)):
             # Nobody is asked here, so without this line the project's instructions would just quietly be missing.
             print(UNTRUSTED_HEADLESS, file=sys.stderr)
-        d = session.create(cwd, interactive=False, overrides=overrides)
+        d = session.create(cwd, interactive=False, overrides=overrides, session_id=session_id,
+                           parent=parent, depth=depth)
         agent = runtime.Agent(d)
         agent.load_config()
         problem = session.credentials_problem(agent.cfg)
@@ -474,7 +476,8 @@ def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = F
     return rc
 
 
-VALUE_OPTIONS = {"-p", "--print", "--model", "--effort", "--provider", "--api-base", "--api-key-env"}
+VALUE_OPTIONS = {"-p", "--print", "--model", "--effort", "--provider", "--api-base", "--api-key-env",
+                 "--session-id", "--parent", "--depth"}
 
 
 def first_message(argv: list[str], commands: set[str]) -> tuple[list[str], str | None]:
@@ -530,7 +533,8 @@ def pick_session(cwd: Path, wanted: str | None, latest: bool) -> Path | None:
     return found[pick]["path"] if pick is not None else None
 
 
-def run_interactive(cwd: Path, args: argparse.Namespace, overrides: dict[str, Any]) -> int:
+def run_interactive(cwd: Path, args: argparse.Namespace, overrides: dict[str, Any], *,
+                    parent: str | None = None, session_id: str | None = None, depth: int = 0) -> int:
     if not sys.stdin.isatty():
         print("The interactive session needs a terminal; use `freehand -p \"<task>\"` for scripts.", file=sys.stderr)
         return 2
@@ -544,7 +548,8 @@ def run_interactive(cwd: Path, args: argparse.Namespace, overrides: dict[str, An
     if d is None:
         if session.trust(cwd) is None and ask_trust(cwd) is None:
             return 0
-        d = session.create(cwd, interactive=True, overrides=overrides)
+        d = session.create(cwd, interactive=True, overrides=overrides, session_id=session_id,
+                           parent=parent, depth=depth)
     app = ui.Interactive(d, cwd, first=getattr(args, "first", None), overrides=overrides)
     if resumed:
         bound = [k for k in ("provider", "api_base", "api_key_env") if k in overrides]
@@ -588,11 +593,72 @@ def cmd_sessions(args: argparse.Namespace) -> int:
         m = r.get("meta") or {}
         when = time.strftime("%Y-%m-%d %H:%M", time.localtime(r["updated"]))
         where = f"  {r.get('cwd')}" if args.all else ""
-        print(f"{r['id']}  {when}  {m.get('model_calls', 0):>4} calls  {m.get('input_tokens', 0) / 1e6:>6.2f}M in  "
+        prefix = "  └─ " if r.get("parent") else ""
+        print(f"{prefix}{r['id']}  {when}  {m.get('model_calls', 0):>4} calls  {m.get('input_tokens', 0) / 1e6:>6.2f}M in  "
               f"{(r.get('title') or '(untitled)')[:60]}{where}")
     if not rows:
         print("No sessions here yet." if not args.all else "No sessions yet.")
     return 0
+
+
+def cmd_sub(args: argparse.Namespace) -> int:
+    """Sub-sessions: background children of the session this command runs in."""
+    from freehand import subsessions
+    try:
+        parent = subsessions.parent_dir(getattr(args, "parent", None))
+        if args.subcmd == "spawn":
+            entry = subsessions.spawn(parent, args.task, cwd=args.cwd, backend=args.backend,
+                                      model=args.model, effort=args.effort)
+            if args.json:
+                print(json.dumps(entry, ensure_ascii=False))
+            else:
+                print(f"{entry['id']}  {entry['backend']}  {entry['cwd']}")
+                print(f"log: {entry['log']}")
+            return 0
+        if args.subcmd == "list":
+            entries = [subsessions.refresh(parent, e) for e in subsessions.read_entries(parent)]
+            if args.json:
+                print(json.dumps(entries, ensure_ascii=False))
+                return 0
+            if not entries:
+                print("No sub-sessions.")
+                return 0
+            print(f"{'ID':<28} {'BACKEND':<9} {'STATUS':<8} {'ELAPSED':<8} {'PID':<7} TASK")
+            for e in entries:
+                backend = str(e.get("backend") or "freehand")
+                print(f"{e['id']:<28} {backend:<9} {subsessions.status(parent, e):<8} "
+                      f"{subsessions.elapsed(e):<8} {str(e.get('pid') or ''):<7} {str(e.get('task', ''))[:70]}")
+            return 0
+        entry = subsessions.find_entry(parent, args.id)
+        if args.subcmd == "wait":
+            deadline = time.time() + args.timeout
+            while True:
+                entry = subsessions.refresh(parent, entry)
+                if entry["status"] != "running":
+                    break
+                if time.time() >= deadline:
+                    print(f"{entry['id']} is still running after {args.timeout:g}s", file=sys.stderr)
+                    return 124
+                time.sleep(0.5)
+            print(f"{entry['id']}  {entry['status']}")
+            text = subsessions.result(entry)
+            if text.strip():
+                print(text)
+            return 0 if entry["status"] == "done" else 1
+        if args.subcmd == "logs":
+            print(subsessions.tail(entry, args.lines))
+            return 0
+        if args.subcmd == "result":
+            print(subsessions.result(entry))
+            return 0
+        if args.subcmd == "stop":
+            entry = subsessions.stop(parent, entry)
+            print(f"{entry['id']}  {entry['status']}")
+            return 0
+    except subsessions.SubError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    return 2
 
 
 def cmd_trace(args: argparse.Namespace) -> int:
@@ -1027,6 +1093,9 @@ def main(argv: list[str] | None = None) -> int:
                              "(ANTHROPIC_API_KEY) or any OpenAI-compatible Chat Completions service (needs --api-base)")
     parser.add_argument("--api-base", help="API base URL, e.g. https://openrouter.ai/api/v1 for --provider openai-chat")
     parser.add_argument("--api-key-env", help="environment variable that holds the API key")
+    parser.add_argument("--session-id", help=argparse.SUPPRESS)
+    parser.add_argument("--parent", help=argparse.SUPPRESS)
+    parser.add_argument("--depth", type=int, default=0, help=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest="command")
     p = sub.add_parser("login", help="Continue with ChatGPT (your ChatGPT plan), or save an API key: "
                                      "`login openai`, `login anthropic`")
@@ -1061,6 +1130,41 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--html", action="store_true", help="export: a self-contained web page instead of Markdown")
     p.add_argument("-y", "--yes", action="store_true", help="rm: do not ask")
     p.set_defaults(func=cmd_sessions)
+    p = sub.add_parser("sub", help="sub-sessions: start and manage child sessions for parallel work")
+    sp = p.add_subparsers(dest="subcmd", required=True)
+    s = sp.add_parser("spawn", help="start a child in the background")
+    s.add_argument("task")
+    s.add_argument("--backend", choices=["freehand", "cursor"], default="freehand",
+                   help="freehand (default) or the local Cursor Agent")
+    s.add_argument("--cwd")
+    s.add_argument("--model")
+    s.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
+    s.add_argument("--parent")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_sub)
+    s = sp.add_parser("list", help="children of this session")
+    s.add_argument("--parent")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_sub)
+    s = sp.add_parser("wait", help="wait for a child and print its result")
+    s.add_argument("id")
+    s.add_argument("--parent")
+    s.add_argument("--timeout", type=float, default=3600)
+    s.set_defaults(func=cmd_sub)
+    s = sp.add_parser("logs", help="tail a child's log")
+    s.add_argument("id")
+    s.add_argument("--parent")
+    s.add_argument("--lines", type=int, default=40)
+    s.set_defaults(func=cmd_sub)
+    s = sp.add_parser("result", help="print a child's final answer")
+    s.add_argument("id")
+    s.add_argument("--parent")
+    s.set_defaults(func=cmd_sub)
+    s = sp.add_parser("stop", help="stop a running child")
+    s.add_argument("id")
+    s.add_argument("--parent")
+    s.set_defaults(func=cmd_sub)
+    p.set_defaults(func=cmd_sub)
     p = sub.add_parser("trace", help="what each model call of a session was sent and got back")
     p.add_argument("id", nargs="?", help="session ID (a unique prefix; default: the latest session here)")
     p.add_argument("--request", type=int, help="print request N exactly as it was sent (JSON)")
@@ -1151,8 +1255,10 @@ def main(argv: list[str] | None = None) -> int:
               "--model <model id> --api-key-env OPENROUTER_API_KEY).", file=sys.stderr)
         return 2
     if args.task is not None:
-        return run_print(args.task, cwd, overrides, args.json, cont=args.cont, resume=args.resume)
-    return run_interactive(cwd, args, overrides)
+        return run_print(args.task, cwd, overrides, args.json, cont=args.cont, resume=args.resume,
+                         parent=args.parent, session_id=args.session_id, depth=args.depth)
+    return run_interactive(cwd, args, overrides, parent=args.parent, session_id=args.session_id,
+                           depth=args.depth)
 
 if __name__ == "__main__":
     sys.exit(main())

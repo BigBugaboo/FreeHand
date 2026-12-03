@@ -32,6 +32,42 @@ git push --force-with-lease origin personal
   it Anthropic returns a generic `429 rate_limit_error` even with a valid token and quota. API keys
   (`sk-ant-api...`) are untouched. Update `BILLING_HEADER` when Claude Code's version changes.
 - Tests in `tests/test_providers.py`.
+- **Sub-sessions** (`src/freehand/subsessions.py`, `freehand sub ...`): background child sessions with
+  `parent`/`depth` metadata, a Freehand backend and a Cursor Agent backend. Tests in `tests/test_subsessions.py`.
+
+## Sub-sessions
+
+A parent session can start background children, each with its own context:
+
+```bash
+freehand sub spawn "fix the failing test"            # Freehand child
+freehand sub spawn "audit the API" --backend cursor  # local Cursor Agent
+freehand sub list
+freehand sub wait <id>
+freehand sub result <id>
+freehand sub logs <id> --lines 80
+freehand sub stop <id>
+```
+
+- The parent is `FREEHAND_SESSION` when run from a bash tool, or `--parent <id>`.
+- Children are normal sessions with `parent`/`depth` in `session.json`; `freehand sessions` indents them.
+- Registry and logs live in `<parent>/.state/sub-sessions/`.
+- Limits: depth 2, 8 running children per parent. `--cwd` overrides the child's working directory.
+- Freehand children use the same config and credentials as the parent; Cursor children run
+  `cursor-agent -p ... --output-format json --workspace <cwd> --force` and do not create a Freehand session.
+
+### Cursor backend
+
+`cursor-agent` is installed at `~/.local/bin/cursor-agent`. Headless runs currently need auth:
+
+```bash
+cursor-agent login          # browser
+# or export CURSOR_API_KEY=...
+```
+
+Then `freehand sub spawn "task" --backend cursor`. Cursor's own MCP config (`~/.cursor/mcp.json`) is separate;
+on this machine it only contains a local `slack` URL (`http://127.0.0.1:8778/mcp`) that was not running. Once
+it is, add it to Freehand with `freehand mcp add slack --url http://127.0.0.1:8778/mcp`.
 
 ## Run
 

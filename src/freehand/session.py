@@ -431,8 +431,14 @@ def new_config(cwd: Path, *, interactive: bool, overrides: dict[str, Any] | None
 
 
 def create(cwd: Path | None, *, interactive: bool, overrides: dict[str, Any] | None = None,
-           project: bool = True, worktree: dict[str, Any] | None = None, web: bool = False) -> Path:
-    sid = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
+           project: bool = True, worktree: dict[str, Any] | None = None, web: bool = False,
+           session_id: str | None = None, parent: str | None = None, depth: int = 0) -> Path:
+    if session_id is not None:
+        if not re.fullmatch(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{6}", session_id):
+            raise ValueError(f"invalid session id {session_id!r}")
+        sid = session_id
+    else:
+        sid = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
     d = sessions_dir() / sid
     d.mkdir(parents=True)
     if cwd is None:
@@ -453,7 +459,9 @@ def create(cwd: Path | None, *, interactive: bool, overrides: dict[str, Any] | N
         config.update(workdir=str(cwd), project_instructions=False)
     (d / "config.json").write_text(json.dumps(config, indent=1) + "\n", encoding="utf-8")
     info = {"id": sid, "cwd": str(cwd), "project": str(cwd) if project else None,
-            "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "interactive": interactive}
+            "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "interactive": interactive, "depth": depth}
+    if parent:
+        info["parent"] = parent
     if worktree and project:
         info.update(project=str(worktree["project"]), worktree={k: str(worktree.get(k) or "")
                                                                  for k in ("branch", "base")})
