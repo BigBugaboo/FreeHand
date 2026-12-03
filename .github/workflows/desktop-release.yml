@@ -39,9 +39,11 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: desktop/package-lock.json
-      - name: Install MathML font on Linux
+      - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-lmodern
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-lmodern rpm xz-utils
       - run: uv sync --locked --extra dev
       - run: uv run --no-sync pyflakes src tests && uv run --no-sync pytest -q
       - run: npm ci
@@ -96,5 +98,6 @@ jobs:
             desktop/dist/*.zip
             desktop/dist/*.AppImage
             desktop/dist/*.deb
+            desktop/dist/*.rpm
             desktop/dist/*.yml
             desktop/dist/*.blockmap

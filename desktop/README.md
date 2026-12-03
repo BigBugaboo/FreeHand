@@ -28,10 +28,28 @@ These actions use the shared local server API, so they also work in `freehand we
 ## Supported platforms
 
 Desktop builds target **macOS (Apple Silicon and Intel)** and **Linux x64**. The release workflow builds on native
-macOS runners and Ubuntu 24.04; Linux packaging produces AppImage and deb files. Other Linux distributions and
+macOS runners and Ubuntu 24.04; Linux packaging produces AppImage, deb and x86_64 RPM files.
+RPM packages are intended for Fedora users; the build matrix does not test every Linux distribution.
 Linux ARM64 desktop builds are not covered by the release matrix. **Native Windows: coming soon.**
 The CLI and web interface support macOS and Linux, including Linux under WSL2; WSL2 desktop GUI builds are not a
 release target. Signed macOS installers and a public update feed are not published yet.
+
+## Install the RPM on Fedora
+
+Download the `freehand-desktop-VERSION.x86_64.rpm` asset from
+[GitHub Releases](https://github.com/microsoft/FreeHand/releases) when available, replacing `VERSION` below with
+that release's version. Install it with dnf so dependencies and installed files are managed by the system:
+
+```sh
+sudo dnf install ./freehand-desktop-VERSION.x86_64.rpm
+rpm -q freehand-desktop                  # show the installed version
+sudo dnf remove freehand-desktop         # uninstall the app
+```
+
+Launch **Freehand** from your desktop's application menu. The package includes the CLI; no separate Python or Node
+installation is needed. A newer downloaded RPM can be installed with the same `dnf install ./...rpm` command.
+These are standalone release assets, not a configured dnf repository. Uninstalling the package does not delete your
+sessions and credentials in `~/.freehand`.
 
 ## Run from source
 
@@ -65,8 +83,12 @@ team signature. A click on the card opens its session.
 
 ## Build installers
 
+Build on the target OS/architecture so the bundled CLI matches Electron. Linux builds also need `rpmbuild` and xz:
+install `rpm xz-utils` with apt on Ubuntu, or `rpm-build xz` with dnf on Fedora. The release workflow installs these
+build tools on its Ubuntu x64 runner.
+
 ```bash
-npm run dist       # dmg and zip on macOS, AppImage and deb on Linux, in desktop/dist/
+npm run dist       # dmg and zip on macOS, AppImage, deb and rpm on Linux, in desktop/dist/
 ```
 
 `build/icon.png` is the logo's square icon, edge to edge, for Linux and Windows. `build/icon-mac.png` is the same

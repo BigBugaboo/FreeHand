@@ -33,4 +33,29 @@ const child = spawn.sync(process.execPath, ["-e", "process.stdout.write(process.
   { encoding: "utf8" });
 assert.equal(child.status, 0, child.stderr);
 assert.equal(child.stdout, "literal a & b");
-console.log("Desktop build dependency contracts passed.");
+// FPM rejects package metadata that AppImage accepts; exercise its validation without downloading/building.
+async function checkLinuxPackageMetadata() {
+  const { AppInfo } = builderRequire("./appInfo");
+  const FpmTarget = builderRequire("./targets/FpmTarget").default;
+  const { validateConfiguration } = builderRequire("./util/config/config");
+  await validateConfiguration(config.build);
+  const info = { metadata: config, config: config.build };
+  const appInfo = new AppInfo(info);
+  for (const target of ["deb", "rpm"]) {
+    assert.ok(config.build.linux.target.includes(target));
+    const metadata = await FpmTarget.prototype.computeFpmMetaInfoOptions.call({
+      options: { ...config.build.linux, ...config.build[target] },
+      packager: { info, appInfo },
+    });
+    assert.equal(metadata.name, "freehand-desktop");
+    assert.equal(metadata.maintainer, "Microsoft Corporation");
+    assert.equal(metadata.url, "https://github.com/microsoft/FreeHand");
+  }
+}
+
+checkLinuxPackageMetadata().then(() => {
+  console.log("Desktop build dependency contracts passed.");
+}).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

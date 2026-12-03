@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "A local-first AI workbench with a bundled Freehand CLI.",
   "license": "MIT",
+  "homepage": "https://github.com/microsoft/FreeHand",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -46,9 +47,11 @@
     "linux": {
       "icon": "build/icon.png",
       "category": "Development",
+      "maintainer": "Microsoft Corporation",
       "target": [
         "AppImage",
-        "deb"
+        "deb",
+        "rpm"
       ]
     },
     "extraResources": [

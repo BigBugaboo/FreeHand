@@ -32,9 +32,10 @@ Older, unaffected minimatch majors are not overridden: their export shape differ
 
 The minimatch override crosses a major version because patched 9.x/10.x releases are not currently available.
 `npm run test:build-deps` checks electron-builder's actual inclusion/exclusion filters and the glob API used by
-`@electron/universal`, plus cross-spawn argument handling. Run it after any dependency update. Remove the override
-when the upstream consumers use patched versions themselves. Do not run `npm audit fix --force` blindly: it can
-select a different electron-builder major and change packaging/signing behaviour.
+`@electron/universal`, plus cross-spawn argument handling. It also checks the build configuration against the
+builder schema and validates deb/RPM package metadata through FPM. Run it after any dependency update. Remove
+the override when the upstream consumers use patched versions themselves. Do not run `npm audit fix --force` blindly:
+it can select a different electron-builder major and change packaging/signing behaviour.
 
 Dependabot checks npm dependencies in `/desktop` weekly. To reproduce the dependency checks locally:
 
@@ -49,8 +50,11 @@ npm run test:build-deps
 
 - CLI and web: macOS and Linux, including Linux under WSL2. Native Windows: **coming soon**.
 - Desktop: macOS Apple Silicon/Intel and Linux x64; the release matrix uses native macOS runners and Ubuntu 24.04.
-  Linux outputs are AppImage and deb. Other Linux distributions, Linux ARM64 desktop packages and WSL2 desktop GUI
-  builds are not covered by this matrix. Native Windows desktop: **coming soon**.
+  Linux outputs are AppImage, deb and x86_64 RPM (for Fedora). The Ubuntu runner installs `rpm` and `xz-utils`
+  for RPM packaging. All three formats are kept as workflow artifacts and, when `publish` is enabled, uploaded
+  to the draft GitHub release. This does not create a dnf repository. Other Linux distributions are not tested
+  by this matrix; Linux ARM64 desktop packages and WSL2 desktop GUI builds are not covered.
+  Native Windows desktop: **coming soon**.
 
 A configured workflow is not evidence that a signed installer has shipped. See
 [desktop/README.md](../desktop/README.md) for signing, notarization and update-feed requirements.
@@ -69,6 +73,9 @@ A configured workflow is not evidence that a signed installer has shipped. See
    installers are not produced. Publishing also requires matching CLI/desktop versions and creates a draft GitHub
    release, not an automatic public announcement.
 6. On clean target machines, verify installation, sign-in, a small task, interrupt/resume and uninstall. For desktop
-   releases, also verify signatures/notarization and the update path before making installers public.
+   releases, also verify signatures/notarization and the update path before making installers public. For RPM,
+   use a clean Fedora x86_64 machine to install with dnf, query the installed version with
+   `rpm -q freehand-desktop`, launch from the application menu, upgrade and remove with dnf (see the
+   [RPM instructions](../desktop/README.md#install-the-rpm-on-fedora)).
 
 Do not treat local partial test results or dependency-audit success as a substitute for the complete release checks.

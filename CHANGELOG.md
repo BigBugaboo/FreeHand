@@ -7,6 +7,7 @@ All notable changes to Freehand are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Linux x86_64 RPM desktop packages for installation with dnf on Fedora, built and published alongside AppImage and deb.
 - README translations in Japanese, Korean, French and Spanish, next to the existing Simplified Chinese one. The English
   README remains the reference.
 - PyPI package `freehand-ai` installation instructions and badge in the READMEs.
