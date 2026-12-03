@@ -1053,12 +1053,21 @@ NO_ADAPTIVE_THINKING = ("claude-haiku-4-5", "claude-sonnet-4-5", "claude-opus-4-
                         "claude-sonnet-4-0", "claude-3")
 
 
+def is_oauth_token(token: str | None) -> bool:
+    """Claude Code OAuth tokens are sent as Bearer; Console API keys as x-api-key."""
+    return bool(token) and token.startswith("sk-ant-oat")
+
+
 def anthropic_client(api_key: str, base_url: str, max_retries: int = 0, timeout: float = 300) -> Any:
     """An SDK client. Loopback addresses (a local gateway, a test double) never go through a proxy: the SDK mounts the
     system proxy for every host, and unlike urllib it ignores the macOS proxy exception list, so 127.0.0.1 would be
     sent to the proxy. A mount of None is httpx's own "no proxy" rule (the same one NO_PROXY produces)."""
     import anthropic
-    kwargs: dict[str, Any] = {"api_key": api_key, "base_url": base_url, "max_retries": max_retries, "timeout": timeout}
+    kwargs: dict[str, Any] = {"base_url": base_url, "max_retries": max_retries, "timeout": timeout}
+    if is_oauth_token(api_key):
+        kwargs["auth_token"] = api_key
+    else:
+        kwargs["api_key"] = api_key
     if urllib.parse.urlsplit(base_url).hostname in ("127.0.0.1", "localhost", "::1"):
         kwargs["http_client"] = anthropic.DefaultHttpxClient(
             mounts={"all://127.0.0.1": None, "all://localhost": None, "all://[::1]": None})
@@ -1074,7 +1083,7 @@ def with_billing_header(system: Any, token: str | None) -> Any:
     API keys are left alone. Update cc_version here when Claude Code changes; a stale value makes OAuth
     inference return a generic 429 again.
     """
-    if not token or not token.startswith("sk-ant-oat"):
+    if not is_oauth_token(token):
         return system
 
     def marked(value: object) -> bool:

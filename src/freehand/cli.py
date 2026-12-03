@@ -104,6 +104,9 @@ def save_key(label: str, provider: str | None, name: str, key: str, default: boo
     store.set_api_key(name, key)
     said = [f"Saved in {store.path} (only your account can read it). It is used when "
             f"{name} is not set in the environment."]
+    if name == "ANTHROPIC_API_KEY" and key.startswith("sk-ant-oat"):
+        said.append("Claude Code OAuth token: requests use Authorization: Bearer and Claude Code's billing "
+                    "attestation. Refresh it with `claude setup-token` when it expires.")
     if provider is None:
         return said + [f'Name it in the settings that use it: "api_key_env": "{name}".'], False
     preset = session.SERVICES.get(service or "") or {}
@@ -121,7 +124,9 @@ def save_key(label: str, provider: str | None, name: str, key: str, default: boo
 
 def login_key(args: argparse.Namespace, label: str, provider: str | None, name: str) -> int:
     try:
-        key = read_secret(f"{label} API key (not shown): ")
+        prompt = f"{label} API key or Claude Code OAuth token (not shown): " if label == "Anthropic" \
+            else f"{label} API key (not shown): "
+        key = read_secret(prompt)
     except (EOFError, KeyboardInterrupt):
         print()
         return 1
@@ -221,7 +226,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     names = sorted({v[2] for v in KEY_SERVICES.values()} | set(saved))
     found = [(n, "environment" if os.environ.get(n) else "saved") for n in names if os.environ.get(n) or n in saved]
     for name, where in found:
-        print(f"API key {name}: {where}")
+        value = os.environ.get(name) or saved.get(name) or ""
+        kind = " (Claude Code OAuth)" if name == "ANTHROPIC_API_KEY" and value.startswith("sk-ant-oat") else ""
+        print(f"API key {name}: {where}{kind}")
     if not found:
         print("No API keys (`freehand login openai`, `freehand login anthropic`, or the environment).")
     settings = session.load_settings()
@@ -1024,7 +1031,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("login", help="Continue with ChatGPT (your ChatGPT plan), or save an API key: "
                                      "`login openai`, `login anthropic`")
     p.add_argument("service", nargs="?", default="chatgpt", choices=["chatgpt", *KEY_SERVICES],
-                   help="chatgpt (the default) signs in through the browser; openai and anthropic ask for an API key")
+                   help="chatgpt (the default) signs in through the browser; openai and anthropic ask for an API "
+                        "key, and anthropic also accepts a Claude Code OAuth token (sk-ant-oat…)")
     p.add_argument("--key-env", metavar="NAME", help="save a key under this variable's name instead, for a gateway "
                    'or another service that config.json names with "api_key_env"')
     p.add_argument("--default", action="store_true", help="make this the provider of new sessions")

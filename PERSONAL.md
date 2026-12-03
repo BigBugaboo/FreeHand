@@ -23,6 +23,9 @@ git push --force-with-lease origin personal
 
 ## Changes on `personal`
 
+- **Direct Claude Code OAuth login**: `freehand login anthropic` accepts an `sk-ant-oat...` token. The provider
+  sends it as `Authorization: Bearer` (not `x-api-key`) and adds the billing attestation below, so no local
+  proxy is needed. Console API keys (`sk-ant-api...`) keep using `x-api-key`.
 - **Claude Code OAuth billing attestation** (`src/freehand/runtime/providers.py`): when the Anthropic token
   starts with `sk-ant-oat` (a Claude Code OAuth token), prepend
   `x-anthropic-billing-header: cc_version=2.1.330.d01; cc_entrypoint=sdk-cli;` to the system prompt. Without

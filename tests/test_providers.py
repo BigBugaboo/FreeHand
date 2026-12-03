@@ -713,6 +713,15 @@ def test_anthropic_oauth_request_carries_the_billing_header(tmp_path, monkeypatc
     finally:
         srv.close()
     body = srv.requests[0]
+    hdr = srv.headers[0]
+    assert hdr.get("authorization") == "Bearer sk-ant-oat01-test"
+    assert "x-api-key" not in hdr
     assert isinstance(body["system"], list)
     assert body["system"][0]["text"].startswith("x-anthropic-billing-header:")
     assert body["system"][1]["text"]
+
+
+def test_oauth_token_detection():
+    assert providers.is_oauth_token("sk-ant-oat01-test")
+    assert not providers.is_oauth_token("sk-ant-api03-test")
+    assert not providers.is_oauth_token(None)
